@@ -4,7 +4,7 @@ PisteMaker is a from-scratch Python engine for fencing match prediction, probabi
 
 The project treats fencer strength as a latent variable. It estimates skill from historical bouts, converts rating differences into win probabilities, checks whether those probabilities are calibrated, and then uses them as fair values inside a simulated prediction market.
 
-The goal is to build a compact, interviewable quant-style system around fencing: forecasting, calibration, market making, Kelly sizing, walk-forward backtesting, and tournament simulation.
+The goal is to build a compact quant-style system around fencing: forecasting, calibration, market making, Kelly sizing, walk-forward backtesting, and tournament simulation.
 
 ## Features
 
@@ -239,22 +239,17 @@ Important limitations:
 * Sharpe ratio per match is not equivalent to annualized financial Sharpe.
 * A profitable simulated strategy does not imply a profitable real-world strategy.
 
-## Interview Talking Points
+## Technical Highlights
 
-This project is designed to be explainable in interviews.
-
-Strong points to discuss:
-
-* Why Elo is a useful baseline but limited
-* Why Glicko-2 improves on Elo by modeling uncertainty
-* Why calibration matters for probabilistic forecasting
-* How Brier score and log-loss evaluate different aspects of prediction quality
-* How walk-forward validation avoids lookahead bias
-* How LMSR market making converts order flow into prices
-* How Kelly sizing connects edge, risk, and bankroll growth
-* Why fractional Kelly is safer than full Kelly
-* How Monte Carlo simulation estimates tournament outcome distributions
-* How graph algorithms can be used for tournament pairing optimization
+- Elo provides a simple baseline for skill estimation.
+- Glicko-2 improves on Elo by modeling uncertainty through rating deviation.
+- Walk-forward validation avoids lookahead bias by predicting before updating.
+- Brier score and log-loss evaluate the quality of probabilistic forecasts.
+- Reliability tables test whether predicted probabilities are calibrated.
+- LMSR market making turns order flow into prices.
+- Fractional Kelly sizing connects model edge, risk, and bankroll growth.
+- Monte Carlo simulation estimates tournament outcome distributions.
+- Graph algorithms support tournament pairing optimization under constraints.
 
 ## Future Improvements
 
