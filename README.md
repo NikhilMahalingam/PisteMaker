@@ -2,9 +2,9 @@
 
 PisteMaker is a from-scratch Python engine for fencing match prediction, probability calibration, prediction-market simulation, and Monte Carlo tournament forecasting.
 
-The project treats fencer strength as a latent variable. It estimates skill from historical bouts, converts rating differences into win probabilities, checks whether those probabilities are calibrated, and then uses them as fair values inside a simulated prediction market.
+The project treats fencer strength as a latent variable. It estimates skill from historical bouts, converts rating differences into win probabilities, checks whether those probabilities are calibrated, and then uses them to simulate decision-making and tournament outcomes.
 
-The goal is to build a compact quant-style system around fencing: forecasting, calibration, market making, Kelly sizing, walk-forward backtesting, and tournament simulation.
+The goal is to build a compact system centered on fencing: forecasting match results, evaluating prediction quality, simulating tournament dynamics, and exploring how probabilistic models behave in competitive settings.
 
 ## Features
 
@@ -115,7 +115,7 @@ The rating model is updated only after the match result is observed. This create
 predict → observe result → update model
 ```
 
-This is important because it avoids lookahead bias. The model never uses future information when making a prediction.
+This reflects how fencing results unfold in practice: predictions are made based on current knowledge, and ratings evolve as new bouts are fenced.
 
 ## Rating Models
 
@@ -141,7 +141,7 @@ This makes the model more expressive because it tracks both estimated strength a
 
 ## Calibration
 
-A model is not useful just because it outputs probabilities. Those probabilities should mean something.
+A model is not useful just because it outputs probabilities. Those probabilities should reflect real outcomes on the piste.
 
 If the model says a fencer wins with probability 70%, then over many similar predictions, that fencer should win about 70% of the time.
 
@@ -151,7 +151,7 @@ PisteMaker evaluates calibration using:
 * Log-loss
 * Reliability tables
 
-This is one of the most important parts of the project. Calibration connects the fencing model to the same ideas used in forecasting, trading, betting markets, and risk systems.
+Calibration is essential for understanding whether the model’s predictions align with actual fencing results.
 
 ## Prediction Market Simulation
 
@@ -166,13 +166,15 @@ NO  = Fencer B wins
 
 The LMSR market maker quotes prices based on outstanding shares. Buying shares moves the price, creating a simple model of market impact and liquidity.
 
-The model probability acts as fair value:
+The model probability acts as a reference point:
 
 ```text
 edge = model probability - market probability
 ```
 
 If the model thinks the market price is too low, the agent buys YES. If the model thinks the market price is too high, the agent buys NO.
+
+This component is a way to explore how probabilistic forecasts might translate into decisions under uncertainty.
 
 ## Kelly Sizing
 
@@ -191,7 +193,7 @@ The market backtest tracks:
 * Max drawdown
 * Match-by-match returns
 
-The backtest is intentionally simple, but it demonstrates the core quant workflow:
+The backtest demonstrates a full workflow:
 
 ```text
 forecast → compare to market → size trade → settle → evaluate P&L
@@ -211,11 +213,11 @@ Fencer_2: 18.45%
 Fencer_7: 13.92%
 ```
 
-This is useful for tournament forecasting and can also feed into prediction markets on full-event outcomes.
+This is useful for understanding how small differences in skill can translate into tournament outcomes.
 
 ## Pairing Optimizer
 
-The optional `pairing.py` module is separate from the modeling and market-making core.
+The optional `pairing.py` module is separate from the modeling and simulation core.
 
 It is designed for graph-based tournament pairing, including:
 
@@ -228,28 +230,16 @@ This part can optimize fencing matchups based on rating balance, club conflicts,
 
 ## Honest Caveats
 
-PisteMaker is a toy research and engineering project, not a real trading system.
+PisteMaker is a research and engineering project focused on modeling fencing outcomes.
 
 Important limitations:
 
-* Synthetic market prices are not the same as real betting-market prices.
-* Backtest results depend heavily on assumptions about liquidity, noise, and market behavior.
+* Synthetic data does not capture all aspects of real fencing competition.
 * Elo and Glicko-2 are useful but imperfect models of fencing skill.
 * Real fencing results depend on weapon, style matchup, fatigue, injury, tournament format, and other factors not captured by the current model.
+* Backtest results depend on assumptions about market behavior and liquidity.
 * Sharpe ratio per match is not equivalent to annualized financial Sharpe.
-* A profitable simulated strategy does not imply a profitable real-world strategy.
-
-## Technical Highlights
-
-- Elo provides a simple baseline for skill estimation.
-- Glicko-2 improves on Elo by modeling uncertainty through rating deviation.
-- Walk-forward validation avoids lookahead bias by predicting before updating.
-- Brier score and log-loss evaluate the quality of probabilistic forecasts.
-- Reliability tables test whether predicted probabilities are calibrated.
-- LMSR market making turns order flow into prices.
-- Fractional Kelly sizing connects model edge, risk, and bankroll growth.
-- Monte Carlo simulation estimates tournament outcome distributions.
-- Graph algorithms support tournament pairing optimization under constraints.
+* Simulated performance does not imply real-world performance.
 
 ## Future Improvements
 
