@@ -5,21 +5,52 @@ from collections import defaultdict
 
 class DirectedGraph:
     def __init__(self):
-        pass
+        self.adj = defaultdict(list)
 
-    def add_edge(self, u, v, weight):
-        pass
+    def add_edge(self, u, v, weight: float):
+        self.adj[u].append((v, weight))
 
     def nodes(self):
-        pass
+        out = set(self.adj.keys())
 
+        for u in self.adj:
+            for v, weight in self.adj[u]:
+                out.add(v)
+        return list(out)
+    
 
 def dijkstra(graph: DirectedGraph, source):
     """
-    Dijkstra's shortest path algorithm.
+    Dijkstra's shortest path algorithm on non-negative weights.
 
-    Assumes all edge weights are non-negative.
+    Heap implementation for O((V + E)logV) complexity.
     """
+    distances = {}
+    parent = {} # Path reconstruction
+
+    for node in graph.nodes():
+        distances[node] = math.inf
+        parent[node] = None
+
+    distances[source] = 0
+
+    minheap = [(0, source)]
+
+    while minheap:
+        curr_dist, u = heapq.heappop(minheap)
+
+        if curr_dist != distances[u]:
+            continue
+    
+        for v, weight in graph.adj[u]:
+            new_dist = curr_dist + weight
+
+            if new_dist < distances[v]:
+                distances[v] = new_dist
+                parent[v] = u
+                heapq.heappush(minheap, (new_dist, v))
+        return distances, parent
+
     
 
 
