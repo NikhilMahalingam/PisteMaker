@@ -61,6 +61,34 @@ def bellman_ford(graph: DirectedGraph, source):
     Handles negative edges.
     Detects negative cycles.
     """
+    nodes = graph.nodes()
+    distances = {}
+    parent = {}
+
+    for node in nodes:
+        distances[node] = math.inf
+        parent[node] = None
+        distances[source] = 0
+
+        for i in range(len(nodes) - 1):
+            changed = False
+
+            for u in nodes:
+                for v, weight in graph.adj[u]:
+                    if distances[u] + weight < distances[v]:
+                        distances[v] = distances[u] + weight
+                        parent[v] = u
+                        changed = True
+            
+            if not changed:
+                break
+        
+        for u in nodes:
+            for v, weight in graph.adj[u]:
+                if distances[u] + weight < distances[v]:
+                    raise ValueError("Negative cycle detected")
+        
+        return distances, parent
     
 
 
