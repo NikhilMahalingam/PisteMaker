@@ -1,261 +1,138 @@
 # PisteMaker
 
-PisteMaker is a from-scratch Python engine for fencing match prediction, probability calibration, prediction-market simulation, and Monte Carlo tournament forecasting.
+PisteMaker is a fencing tournament forecasting engine. It learns fencer strength
+from historical bouts, evaluates its probabilities without lookahead bias,
+simulates a binary prediction market, and estimates tournament outcomes.
 
-The project treats fencer strength as a latent variable. It estimates skill from historical bouts, converts rating differences into win probabilities, checks whether those probabilities are calibrated, and then uses them to simulate decision-making and tournament outcomes.
+This first working milestone provides the Python domain engine that a future API
+and React dashboard can call. It uses only the Python standard library.
 
-The goal is to build a compact system centered on fencing: forecasting match results, evaluating prediction quality, simulating tournament dynamics, and exploring how probabilistic models behave in competitive settings.
+## What works now
 
-## Features
+- Elo and Glicko-2 ratings with a shared `predict -> update` interface
+- Walk-forward validation that predicts before revealing each result
+- Brier score, binary log loss, and reliability tables
+- Binary LMSR automated market maker with configurable liquidity
+- Capped fractional-Kelly trading decisions
+- P&L, return, per-match Sharpe ratio, and maximum drawdown tracking
+- Monte Carlo single-elimination tournament simulation
+- Dijkstra, Bellman-Ford, and Johnson all-pairs shortest paths
+- Exact constrained pairing optimization for fields of up to 20 fencers
+- Deterministic demo data and an automated test suite
 
-* Elo rating model for baseline win-probability prediction
-* Glicko-2 rating model with rating deviation and uncertainty
-* Walk-forward validation with no lookahead bias
-* Brier score and log-loss evaluation
-* Reliability tables for probability calibration
-* LMSR automated market maker for binary prediction markets
-* Kelly and fractional-Kelly trading agent
-* Backtested P&L, Sharpe ratio, max drawdown, and trade statistics
-* Monte Carlo bracket simulation for championship odds
-* Optional graph-based pairing optimizer using Dijkstra, Johnson’s reweighting, and min-cost-flow ideas
+## Run it
 
-## Project Structure
-
-```text
-piste-maker/
-├── README.md
-├── requirements.txt
-├── demo.py
-└── piste_maker/
-    ├── __init__.py
-    ├── ratings.py        # Elo + Glicko-2 from scratch
-    ├── calibration.py    # Brier score, log-loss, reliability table
-    ├── market.py         # LMSR automated market maker
-    ├── agent.py          # Fair-value agent + Kelly sizing
-    ├── simulate.py       # Monte Carlo single-elimination bracket simulation
-    ├── backtest.py       # Walk-forward backtesting harness + synthetic data
-    └── pairing.py        # Optional graph-based tournament pairing optimizer
-```
-
-## Installation
-
-Clone the repository:
-
-```bash
-git clone https://github.com/your-username/piste-maker.git
-cd piste-maker
-```
-
-Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-The project is intentionally lightweight. The only required dependency is:
-
-```text
-numpy
-```
-
-## Quick Start
-
-Run the demo:
+Python 3.10 or newer is recommended. No package installation is needed.
 
 ```bash
 python demo.py
 ```
 
-The demo generates synthetic fencing match data, trains a rating model in walk-forward fashion, evaluates prediction quality, runs a simulated prediction-market backtest, and estimates championship probabilities with Monte Carlo simulation.
+Run the tests with:
 
-Example output:
-
-```text
-Prediction Metrics
-------------------
-N: 400
-Brier: 0.21
-Log loss: 0.61
-
-Reliability Table
------------------
-bin          count   avg_pred   actual
-[0.0, 0.1]   3       0.07       0.00
-[0.1, 0.2]   12      0.16       0.18
-...
-
-Market Backtest
----------------
-starting_bankroll 1000.0
-ending_bankroll 1134.2
-total_return 0.1342
-sharpe_per_match 0.08
-max_drawdown -0.11
-num_trades 92
-
-Monte Carlo Championship Odds
------------------------------
-Fencer_4 0.2217
-Fencer_2 0.1845
-Fencer_7 0.1392
-...
+```bash
+python -m unittest discover -s tests -v
 ```
 
-## Core Modeling Idea
+The demo generates 400 synthetic bouts, performs a clean walk-forward backtest,
+prints model-quality and market metrics, simulates 10,000 tournament brackets,
+and generates balanced opening pairings.
 
-For each match, PisteMaker predicts:
+## Core API
 
-```text
-P(Fencer A beats Fencer B)
+```python
+from manager import Bout, Glicko2, KellyAgent, walk_forward_backtest
+
+bouts = [
+    Bout("Lee Kiefer", "Alice Volpi", True, market_probability=0.54),
+    Bout("Alice Volpi", "Ysaora Thibus", False, market_probability=0.61),
+]
+
+result = walk_forward_backtest(
+    bouts,
+    model=Glicko2(),
+    agent=KellyAgent(fractional_kelly=0.25),
+)
+
+print(result.summary())
+print(result.calibration)
 ```
 
-The rating model is updated only after the match result is observed. This creates a clean walk-forward setup:
+Each bout is processed in this order:
 
 ```text
-predict → observe result → update model
+forecast -> compare with market -> trade -> settle -> update rating
 ```
 
-This reflects how fencing results unfold in practice: predictions are made based on current knowledge, and ratings evolve as new bouts are fenced.
+That ordering prevents the current result from leaking into its own prediction.
 
-## Rating Models
+### Tournament simulation
 
-### Elo
+```python
+from manager import Elo, simulate_bracket
 
-Elo is the baseline model. Each fencer has one rating value, and the difference between two ratings is converted into a win probability.
+model = Elo()
+# Train the model with model.update(...) before simulating.
+odds = simulate_bracket(
+    ["Fencer A", "Fencer B", "Fencer C", "Fencer D"],
+    model,
+    iterations=10_000,
+    seed=42,
+)
+```
 
-Elo is simple and interpretable, but it has limitations:
+### Pairing optimization
 
-* It does not explicitly track uncertainty.
-* It uses a fixed update size.
-* It struggles with new or inactive fencers.
+```python
+from manager import PairingOptimizer
 
-### Glicko-2
+ratings = {"A": 1510, "B": 1495, "C": 1600, "D": 1580}
+previous = {frozenset(("A", "B"))}
+clubs = {"A": "Metro", "B": "Metro", "C": "Salle", "D": "North"}
 
-Glicko-2 extends Elo by adding:
+pairs = PairingOptimizer().optimize_pairings(
+    list(ratings),
+    ratings,
+    previous_matches=previous,
+    clubs=clubs,
+)
+```
 
-* Rating
-* Rating deviation
-* Volatility
+The optimizer minimizes rating distance while applying penalties for rematches,
+same-club bouts, and byes. It uses an exact general-matching dynamic program for
+small fields; the graph utilities are available for larger flow-based extensions.
 
-This makes the model more expressive because it tracks both estimated strength and uncertainty. A new fencer should have high uncertainty, while a fencer with many recent results should have lower uncertainty.
-
-## Calibration
-
-A model is not useful just because it outputs probabilities. Those probabilities should reflect real outcomes on the piste.
-
-If the model says a fencer wins with probability 70%, then over many similar predictions, that fencer should win about 70% of the time.
-
-PisteMaker evaluates calibration using:
-
-* Brier score
-* Log-loss
-* Reliability tables
-
-Calibration is essential for understanding whether the model’s predictions align with actual fencing results.
-
-## Prediction Market Simulation
-
-PisteMaker includes a two-outcome LMSR market maker.
-
-For each match, the market has two contracts:
+## Layout
 
 ```text
-YES = Fencer A wins
-NO  = Fencer B wins
+PisteMaker/
+|-- demo.py
+|-- manager/
+|   |-- ratings.py       # Elo and Glicko-2
+|   |-- calibration.py   # probability-quality metrics
+|   |-- market.py        # LMSR market maker
+|   |-- agent.py         # fractional-Kelly decisions
+|   |-- backtest.py      # walk-forward evaluation and P&L
+|   |-- simulate.py      # Monte Carlo brackets
+|   `-- pairing.py       # shortest paths and constrained matching
+`-- tests/
+    `-- test_engine.py
 ```
 
-The LMSR market maker quotes prices based on outstanding shares. Buying shares moves the price, creating a simple model of market impact and liquidity.
+## Next milestones
 
-The model probability acts as a reference point:
+1. Add a versioned HTTP API for bout ingestion, forecasts, leaderboards, and
+   simulation jobs.
+2. Add Redis for cached rankings, queued Monte Carlo work, and live tournament
+   state.
+3. Build the React tournament console around the API: overview, ratings,
+   bracket simulation, market lab, and pairing optimizer.
+4. Add adapters for real tournament data, weapon-specific ratings, score margin,
+   inactivity decay, and model-version tracking.
 
-```text
-edge = model probability - market probability
-```
+## Modeling caveats
 
-If the model thinks the market price is too low, the agent buys YES. If the model thinks the market price is too high, the agent buys NO.
-
-This component is a way to explore how probabilistic forecasts might translate into decisions under uncertainty.
-
-## Kelly Sizing
-
-The trading agent uses Kelly-style position sizing. Kelly sizing connects forecast confidence, market price, and bankroll growth.
-
-The project uses fractional Kelly by default because full Kelly can be too aggressive and can lead to large drawdowns.
-
-## Backtesting
-
-The market backtest tracks:
-
-* Ending bankroll
-* Total return
-* Number of trades
-* Sharpe ratio per match
-* Max drawdown
-* Match-by-match returns
-
-The backtest demonstrates a full workflow:
-
-```text
-forecast → compare to market → size trade → settle → evaluate P&L
-```
-
-## Monte Carlo Bracket Simulation
-
-PisteMaker can simulate a full single-elimination tournament thousands of times using model-generated win probabilities.
-
-This produces estimated championship odds for each fencer.
-
-Example:
-
-```text
-Fencer_4: 22.17%
-Fencer_2: 18.45%
-Fencer_7: 13.92%
-```
-
-This is useful for understanding how small differences in skill can translate into tournament outcomes.
-
-## Pairing Optimizer
-
-The optional `pairing.py` module is separate from the modeling and simulation core.
-
-It is designed for graph-based tournament pairing, including:
-
-* Dijkstra’s shortest path algorithm
-* Johnson’s reweighting
-* Bellman-Ford
-* Min-cost-flow style pairing constraints
-
-This part can optimize fencing matchups based on rating balance, club conflicts, rematches, pool strength, or other tournament constraints.
-
-## Honest Caveats
-
-PisteMaker is a research and engineering project focused on modeling fencing outcomes.
-
-Important limitations:
-
-* Synthetic data does not capture all aspects of real fencing competition.
-* Elo and Glicko-2 are useful but imperfect models of fencing skill.
-* Real fencing results depend on weapon, style matchup, fatigue, injury, tournament format, and other factors not captured by the current model.
-* Backtest results depend on assumptions about market behavior and liquidity.
-* Sharpe ratio per match is not equivalent to annualized financial Sharpe.
-* Simulated performance does not imply real-world performance.
-
-## Future Improvements
-
-Possible extensions:
-
-* Implement full TrueSkill-style Bayesian inference
-* Add real tournament data ingestion
-* Add separate models by weapon: foil, epee, and saber
-* Add time decay for older bouts
-* Add margin-of-victory features from bout scores
-* Add opponent-style or club-level features
-* Plot reliability diagrams
-* Add a Flask API and React dashboard
-* Store match history in PostgreSQL or Supabase
-* Deploy a lightweight web app for tournament analytics
-
-## License
-
-MIT License.
+Synthetic results are useful for software verification, not evidence of real
+predictive or trading performance. Real fencing outcomes depend on weapon,
+style, fatigue, injury, format, and data quality. Per-match Sharpe is not an
+annualized financial Sharpe, and simulated profit does not imply future profit.
